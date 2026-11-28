@@ -6,7 +6,7 @@
    入力（段階2）: 「＋」で送信待ちに溜め（端末内。スナップショットとは別の場所）、「送信」で1つのテキストファイルにまとめ、
    共有シート（AirDrop）でMacへ送る。ファイルの形式は、ショートカットの入力ファイルと同じ（PROJECT.md 第5節）。 */
 
-const APP_VER = '段階2 v12';   // v12: 定期の説明「Doneは、Macで押します」を「「完了」は、Macで押します」に（表記の統一。2026-11-27）。v11: 就寝に「反映先の日付」と「日付をまたいだ」を追加（入力ファイルは date=反映先、next_day: 1）。v10: 下タブの順を 収支・定期・ToDo・タスク・予定 に。月カレンダーの丸を、予定の色ごとに（重要・くり返し・標準）。「〆 タスクも表示」をオフにすると、縦タイムラインからもタスクを消す。完了したタスクを、縦タイムラインと月カレンダーに薄く残す（データ version 3。Macの api.py の更新と、データの書き出し直しが必要）。v9: ログに「就寝」「起床」を追加（種類は 歩数・起床・就寝・食事・買い物・やったこと の2段並び。共用の style.css に、就寝・起床の色）。v8: 縦タイムラインの線（〆・食事など）を箱の手前に（共用の style.css の変更を反映。コードの変更なし）。v7: 「ログ」ボタンを、文字なし・「＋」と同じ大きさの丸（ノートの絵）に。v6: 「ログ」ボタン（食事・歩数・やったこと・買い物をMacへ送る）。v5: 予定の表示（短い予定は1行、過ぎた予定は薄く、くり返しは薄い紫、重要は黄緑、〆の札のずらし）。v4: タスクの進行中・仕上げ中、「×期限切れ」
+const APP_VER = '段階2 v13';   // v13: 収支に日付の欄（今日・昨日・日付。送る文字に date: の行。REVIEW.md B-4。2026-11-28）。v12: 定期の説明「Doneは、Macで押します」を「「完了」は、Macで押します」に（表記の統一。2026-11-27）。v11: 就寝に「反映先の日付」と「日付をまたいだ」を追加（入力ファイルは date=反映先、next_day: 1）。v10: 下タブの順を 収支・定期・ToDo・タスク・予定 に。月カレンダーの丸を、予定の色ごとに（重要・くり返し・標準）。「〆 タスクも表示」をオフにすると、縦タイムラインからもタスクを消す。完了したタスクを、縦タイムラインと月カレンダーに薄く残す（データ version 3。Macの api.py の更新と、データの書き出し直しが必要）。v9: ログに「就寝」「起床」を追加（種類は 歩数・起床・就寝・食事・買い物・やったこと の2段並び。共用の style.css に、就寝・起床の色）。v8: 縦タイムラインの線（〆・食事など）を箱の手前に（共用の style.css の変更を反映。コードの変更なし）。v7: 「ログ」ボタンを、文字なし・「＋」と同じ大きさの丸（ノートの絵）に。v6: 「ログ」ボタン（食事・歩数・やったこと・買い物をMacへ送る）。v5: 予定の表示（短い予定は1行、過ぎた予定は薄く、くり返しは薄い紫、重要は黄緑、〆の札のずらし）。v4: タスクの進行中・仕上げ中、「×期限切れ」
 const WDJ = '日月火水木金土';
 const WDE = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 /* アイコン（Mac版 app.js の ICONS と同じ線画。load=読み込み） */
@@ -134,7 +134,7 @@ const DEF_ACCTS = ['財布', 'Suica', 'PayPay', '銀行'];
 let OUT = { pending: [], last: null };   // pending=送信待ち、last={at, items}=前回送った分（1回分だけ残す。送れていなかったときの再送用）
 const ID_RE = /^th_\d{14}_\d{4}$/;
 const validRec = r => !!r && typeof r === 'object' && ID_RE.test(r.id || '') && !!r.created_at &&
-  (r.kind === 'ログ' ? !logErr(r) : r.kind === '収支' ? !!r.item && r.amount > 0 && 'from' in r && 'to' in r : typeof r.text === 'string' && !!r.text.trim() && KINDS.includes(r.kind));
+  (r.kind === 'ログ' ? !logErr(r) : r.kind === '収支' ? !!r.item && r.amount > 0 && 'from' in r && 'to' in r && (r.date == null || validDate(r.date)) : typeof r.text === 'string' && !!r.text.trim() && KINDS.includes(r.kind));
 const saveOut = async () => { const a = await kvPut('outbox', OUT.pending), b = await kvPut('lastsent', OUT.last); return a && b; };
 async function loadOut() {
   const p = await kvGet('outbox'), l = await kvGet('lastsent');
@@ -166,7 +166,7 @@ function logText(r) {   // ログ: 項目ごとに1行（行の配列を返す�
   return L.concat('text: ' + safeBody(oneLine(r.text)));
 }
 const recText = r => (r.kind === 'ログ' ? logText(r) : r.kind === '収支'
-  ? ['id: ' + r.id, 'kind: 収支', 'created_at: ' + r.created_at, 'item: ' + r.item, 'amount: ' + r.amount, 'from: ' + r.from, 'to: ' + r.to]
+  ? ['id: ' + r.id, 'kind: 収支', 'created_at: ' + r.created_at, 'item: ' + r.item, 'amount: ' + r.amount, 'from: ' + r.from, 'to: ' + r.to].concat(r.date ? 'date: ' + r.date : [])
   : ['id: ' + r.id, 'kind: ' + r.kind, 'created_at: ' + r.created_at, 'text: ' + safeBody(r.text)]).join('\n');
 const filesText = recs => recs.map(recText).join('\n') + '\n';   // 複数件は、1つのファイルに続けて書く（Macは id: の行で区切って読む）
 function logDesc(r) {
@@ -177,7 +177,14 @@ function logDesc(r) {
   return `${day}${r.time || ''}　` + (r.type === '食事' ? `${r.category}　${r.text}` : r.type === 'やったこと' ? r.text + (r.minutes ? `（${r.minutes}分）` : '') : r.text + (r.place ? `（${r.place}）` : ''));
 }
 const chipOf = r => (r.kind === 'ログ' ? r.type : r.kind);
-const describe = r => (r.kind === 'ログ' ? logDesc(r) : r.kind === '収支' ? `${r.item}　${yen(r.amount)}　${r.from}→${r.to}` : r.text);
+const describe = r => (r.kind === 'ログ' ? logDesc(r) : r.kind === '収支' ? `${r.date ? fmtMDW(r.date) + '　' : ''}${r.item}　${yen(r.amount)}　${r.from}→${r.to}` : r.text);
+/* 収支の日付（2026-11-28。REVIEW.md B-4）: 「今日」「昨日」のボタンと、日付の欄。開くたびに今日から始める。
+   ボタンは、欄の日付が今日・昨日のときに色が付く（欄で選んだ日が今日・昨日なら、そのボタンが光る） */
+const daysAgo = n => { const d = new Date(); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n)); };
+function ldDaySync() {
+  const v = ($('f-date') || {}).value;
+  document.querySelectorAll('#shc [data-lday]').forEach(b => b.classList.toggle('on', v === daysAgo(+b.dataset.lday)));
+}
 const acctNames = () => (S && S.accounts && S.accounts.length ? S.accounts.map(a => a.name) : DEF_ACCTS);
 
 /* 共有シートで、1つのテキストファイルとして渡す（AirDropでMacへ）。user gesture の中で、最初の await より前に呼ぶ */
@@ -218,6 +225,7 @@ function addHtml() {
     return `<h2>収支を追加</h2>
       <label class="sh-l">品目<input id="f-item" data-focus="1" maxlength="60" autocomplete="off" placeholder="例: 昼食"></label>
       <label class="sh-l">金額（円）<input id="f-amt" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="980"></label>
+      <div class="sh-l">日付<div class="ld-day"><button type="button" class="sh-k on" data-lday="0">今日</button><button type="button" class="sh-k" data-lday="1">昨日</button><input type="date" id="f-date" value="${TODAY()}" max="${TODAY()}" aria-label="日付"></div></div>
       <div class="sh-two"><label class="sh-l">出金元<select id="f-from">${opt(ac.concat('なし'), ac.includes('財布') ? '財布' : ac[0])}</select></label>
       <label class="sh-l">入金先<select id="f-to">${opt(['なし'].concat(ac), 'なし')}</select></label></div>
       <div class="note">出金元だけ=支出、入金先だけ=収入、両方=移動。</div>
@@ -349,7 +357,10 @@ function addSubmit() {
     const item = $('f-item').value.replace(/\s+/g, ' ').trim(), raw = $('f-amt').value.normalize('NFKC').replace(/[,\s円]/g, '');
     if (!item) return bad('品目を入力してください');
     if (!/^\d+$/.test(raw) || +raw < 1) return bad('金額は、1以上の数字で入力してください');
-    rec = { id: newId(), created_at: isoLocal(new Date()), kind: '収支', item, amount: +raw, from: $('f-from').value, to: $('f-to').value };
+    const date = $('f-date').value;
+    if (!validDate(date)) return bad('日付を選んでください');
+    if (date > TODAY()) return bad('先の日付は選べません（今日か、それより前の日にしてください）');
+    rec = { id: newId(), created_at: isoLocal(new Date()), kind: '収支', item, amount: +raw, from: $('f-from').value, to: $('f-to').value, date };
   } else {
     const text = $('f-text').value.trim();
     if (!text) return bad('メモを入力してください');
@@ -358,7 +369,8 @@ function addSubmit() {
   OUT.pending.push(rec);
   saveOut().then(ok => { if (!ok) toast('端末に保存できませんでした。送るまで、アプリを閉じないでください'); });
   closeSheet(); render();
-  toast(`追加しました（送信待ち ${OUT.pending.length}件）`);
+  const other = rec.kind === '収支' && rec.date !== TODAY() ? `${fmtMDW(rec.date)}の分。` : '';   // 今日でない日の収支は、日付も見せる
+  toast(`追加しました（${other}送信待ち ${OUT.pending.length}件）`);
 }
 
 /* ---------- 縦タイムライン（1日。重なる予定は横に並ぶ。〆は線） ---------- */
@@ -564,6 +576,7 @@ document.addEventListener('click', e => {
     ui.kind = el.dataset.kind;
     document.querySelectorAll('#shc .sh-k').forEach(b => b.classList.toggle('on', b === el)); return;
   }
+  if ((el = t.closest('[data-lday]'))) { const f = $('f-date'); if (f) { f.value = daysAgo(+el.dataset.lday); ldDaySync(); } return; }
   if (t.closest('[data-add-go]')) { addSubmit(); return; }
   if (t.closest('[data-log-go]')) { logSubmit(); return; }
   if ((el = t.closest('[data-ltype]'))) { logSnap(); LOGD.type = el.dataset.ltype; renderSheet(); return; }
@@ -604,6 +617,8 @@ document.addEventListener('click', e => {
   if (t.closest('[data-daytoday]')) { ui.selDay = TODAY(); ui.calMonth = ui.selDay.slice(0, 7); render(); return; }
   if (t.closest('[data-dayclear]')) { ui.taskDay = null; render(); return; }
 });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'f-date') ldDaySync(); });   // 収支の日付の欄を変えたら、「今日」「昨日」の色を合わせる
+document.addEventListener('input', e => { if (e.target && e.target.id === 'f-date') ldDaySync(); });
 $('pick').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) await loadFile(f); });
 /* 左端から右へのスワイプでカレンダーを開き、引き出しの上で左へのスワイプで閉じる（補助。ボタンが本筋） */
 let sw0 = null;
