@@ -6,7 +6,7 @@
    入力（段階2）: 「＋」で送信待ちに溜め（端末内。スナップショットとは別の場所）、「送信」で1つのテキストファイルにまとめ、
    共有シート（AirDrop）でMacへ送る。ファイルの形式は、ショートカットの入力ファイルと同じ（PROJECT.md 第5節）。 */
 
-const APP_VER = '段階2 v13';   // v13: 収支に日付の欄（今日・昨日・日付。送る文字に date: の行。REVIEW.md B-4。2026-11-28）。v12: 定期の説明「Doneは、Macで押します」を「「完了」は、Macで押します」に（表記の統一。2026-11-27）。v11: 就寝に「反映先の日付」と「日付をまたいだ」を追加（入力ファイルは date=反映先、next_day: 1）。v10: 下タブの順を 収支・定期・ToDo・タスク・予定 に。月カレンダーの丸を、予定の色ごとに（重要・くり返し・標準）。「〆 タスクも表示」をオフにすると、縦タイムラインからもタスクを消す。完了したタスクを、縦タイムラインと月カレンダーに薄く残す（データ version 3。Macの api.py の更新と、データの書き出し直しが必要）。v9: ログに「就寝」「起床」を追加（種類は 歩数・起床・就寝・食事・買い物・やったこと の2段並び。共用の style.css に、就寝・起床の色）。v8: 縦タイムラインの線（〆・食事など）を箱の手前に（共用の style.css の変更を反映。コードの変更なし）。v7: 「ログ」ボタンを、文字なし・「＋」と同じ大きさの丸（ノートの絵）に。v6: 「ログ」ボタン（食事・歩数・やったこと・買い物をMacへ送る）。v5: 予定の表示（短い予定は1行、過ぎた予定は薄く、くり返しは薄い紫、重要は黄緑、〆の札のずらし）。v4: タスクの進行中・仕上げ中、「×期限切れ」
+const APP_VER = '段階2 v14';   // v14: 月カレンダーの丸を、午前（上の段）・午後（下の段）に分けた。丸の大きさをそろえた（2026-12-06）。v13: 収支に日付の欄（今日・昨日・日付。送る文字に date: の行。REVIEW.md B-4。2026-11-28）。v12: 定期の説明「Doneは、Macで押します」を「「完了」は、Macで押します」に（表記の統一。2026-11-27）。v11: 就寝に「反映先の日付」と「日付をまたいだ」を追加（入力ファイルは date=反映先、next_day: 1）。v10: 下タブの順を 収支・定期・ToDo・タスク・予定 に。月カレンダーの丸を、予定の色ごとに（重要・くり返し・標準）。「〆 タスクも表示」をオフにすると、縦タイムラインからもタスクを消す。完了したタスクを、縦タイムラインと月カレンダーに薄く残す（データ version 3。Macの api.py の更新と、データの書き出し直しが必要）。v9: ログに「就寝」「起床」を追加（種類は 歩数・起床・就寝・食事・買い物・やったこと の2段並び。共用の style.css に、就寝・起床の色）。v8: 縦タイムラインの線（〆・食事など）を箱の手前に（共用の style.css の変更を反映。コードの変更なし）。v7: 「ログ」ボタンを、文字なし・「＋」と同じ大きさの丸（ノートの絵）に。v6: 「ログ」ボタン（食事・歩数・やったこと・買い物をMacへ送る）。v5: 予定の表示（短い予定は1行、過ぎた予定は薄く、くり返しは薄い紫、重要は黄緑、〆の札のずらし）。v4: タスクの進行中・仕上げ中、「×期限切れ」
 const WDJ = '日月火水木金土';
 const WDE = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 /* アイコン（Mac版 app.js の ICONS と同じ線画。load=読み込み） */
@@ -497,6 +497,17 @@ const VIEWS = { events: viewEvents, tasks: viewTasks, todo: viewTodo, recurring:
 const calPage = () => ui.page === 'events' || ui.page === 'tasks';
 
 /* ---------- 月カレンダー（左から出る引き出し） ---------- */
+/* 午前（0:00〜12:00）・午後（12:00〜24:00）のどちらにかかるか。[午前, 午後]（2026-12-06）
+   予定: 時刻なし（終日）は両方。12時をまたぐと両方。終わりが別の日なら、その日の24:00まで。終了なしは、始まりの側だけ。
+   タスク（〆）: 期限の時刻が12:00より前なら午前、それ以外（時刻なしを含む）は午後。 */
+function halfOf(i, day) {
+  if (i.kind !== '予定') { const t = i.due_time || ''; return t && mins(t) < 720 ? [true, false] : [false, true]; }
+  if (!timeOf(i.start_at)) return [true, true];
+  const s = mins(timeOf(i.start_at)), endDay = (i.end_at || '').slice(0, 10);
+  let e = s;
+  if (endDay && endDay !== day) e = 1440; else if (timeOf(i.end_at)) e = mins(timeOf(i.end_at));
+  return [s < 720, s >= 720 || e > 720];
+}
 function calBounds() {   // 予定は、スナップショットに入っている期間（過去1か月〜先3か月）の月まで
   const r = S && S.events_range;
   return ui.page === 'events' && r ? [r.from.slice(0, 7), r.to.slice(0, 7)] : null;
@@ -513,13 +524,17 @@ function drawerHtml() {
     const dn = k - offset + 1;
     if (dn < 1 || dn > days) { cells += '<div class="cell out"></div>'; continue; }
     const key = `${y}-${pad(m)}-${pad(dn)}`, list = marks[key] || [];
-    /* 丸は、色ごとに1つ（予定は 重要・くり返し・標準 の順で、あるものだけ。そのあとに、タスクがあれば中抜きの丸。タスクが完了だけなら薄く） */
-    const has = f => list.some(f), tk = list.filter(i => i.kind === 'タスク');
-    const dots = [has(i => i.kind === '予定' && i.important) ? '<i class="imp"></i>' : '',
-      has(i => i.kind === '予定' && !i.important && i.series_id) ? '<i class="ser"></i>' : '',
-      has(i => i.kind === '予定' && !i.important && !i.series_id) ? '<i></i>' : '',
-      tk.length ? `<i class="t${tk.every(i => i.status === 'done') ? ' done' : ''}"></i>` : ''].join('');
-    cells += `<div class="cell ${key === sel ? 'sel' : ''}" data-day="${key}"><span class="dn ${dayTone(key)} ${key === t ? 'today' : ''}">${dn}</span><div class="mk">${dots}</div></div>`;
+    /* 丸は、午前（上の段）と午後（下の段）に分けて出す（2026-12-06）。段ごとに、色ごとに1つ
+       （予定は 重要・くり返し・標準 の順で、あるものだけ。そのあとに、タスクがあれば中抜きの丸。タスクが完了だけなら薄く） */
+    const row = half => {
+      const l = list.filter(i => halfOf(i, key)[half]), has = f => l.some(f), tk = l.filter(i => i.kind === 'タスク');
+      return [has(i => i.kind === '予定' && i.important) ? '<i class="imp"></i>' : '',
+        has(i => i.kind === '予定' && !i.important && i.series_id) ? '<i class="ser"></i>' : '',
+        has(i => i.kind === '予定' && !i.important && !i.series_id) ? '<i></i>' : '',
+        tk.length ? `<i class="t${tk.every(i => i.status === 'done') ? ' done' : ''}"></i>` : ''].join('');
+    };
+    cells += `<div class="cell ${key === sel ? 'sel' : ''}" data-day="${key}"><span class="dn ${dayTone(key)} ${key === t ? 'today' : ''}">${dn}</span>` +
+      `<div class="mk am">${row(0)}</div><div class="mk pm">${row(1)}</div></div>`;
   }
   const b = calBounds(), ym = ui.calMonth;
   const prevOff = b && ym <= b[0], nextOff = b && ym >= b[1];
@@ -529,7 +544,7 @@ function drawerHtml() {
       <button class="ibtn sm" data-cal="1" aria-label="次の月" ${nextOff ? 'disabled' : ''}>${tri(TRI_R)}</button>
       <button class="ibtn sm" data-close-cal="1" aria-label="閉じる"><svg class="tri" viewBox="0 0 10 10" width="12" height="12"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button></div></div>
     ${sw}<div class="cal">${cells}</div>
-    <div class="dr-legend">${isEv ? '日を押すと、その日の予定が開きます' : '日を押すと、その日が期限のタスクだけに絞ります'}<br>${isEv ? '<i></i>予定<i class="ser"></i>くり返し<i class="imp"></i>重要' : '<i></i>タスク'}${isEv && ui.evTasks ? '<i class="t"></i>タスク（〆）' : ''}</div>`;
+    <div class="dr-legend">${isEv ? '日を押すと、その日の予定が開きます' : '日を押すと、その日が期限のタスクだけに絞ります'}<br>丸は、上の段が午前（0〜12時）、下の段が午後（12〜24時）<br>${isEv ? '<i></i>予定<i class="ser"></i>くり返し<i class="imp"></i>重要' : '<i class="t"></i>タスク'}${isEv && ui.evTasks ? '<i class="t"></i>タスク（〆）' : ''}</div>`;
 }
 function renderDrawer() {
   const open = ui.cal && calPage() && !!S;

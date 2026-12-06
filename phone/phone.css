@@ -87,13 +87,15 @@ body{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;font-
 .dr-panel .cal{gap:4px}
 .dr-panel .cal .cell{min-height:60px;padding:4px 2px;text-align:center;cursor:pointer}
 .dr-panel .cal .cell>.dn{margin:0 auto;font-size:15px}
-.mk{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;margin-top:4px;min-height:8px}
+/* 丸は、午前（.am。上の段）と午後（.pm。下の段）の2段（2026-12-06）。段は薄い面で、空いている段も位置が分かる */
+.mk{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;margin:3px 3px 0;min-height:10px;padding:2px 0;border-radius:5px;background:color-mix(in srgb,var(--muted) 9%,transparent)}
+.mk.am{margin-top:5px}
 .mk i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .mk i.t{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent)}
 .mk i.t.done{opacity:.4}   /* 完了したタスクだけの日 */
 /* 予定の丸は、色ごとに1つ（くり返し=薄い紫、重要=黄緑。色は ../style.css の .ser・.imp の --evbg。薄い紫は、輪郭を足して見えやすく） */
 .mk i.ser,.mk i.imp,.dr-legend i.ser,.dr-legend i.imp{background:var(--evbg)}
-.mk i.ser,.dr-legend i.ser{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.mk i.ser,.dr-legend i.ser{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}   /* 輪郭は内側に（外側だと、ほかの丸より大きく見えた。2026-12-06） */
 .mk b{font-size:10px;font-weight:600;color:var(--muted);line-height:1}
 .dr-legend{margin-top:10px;font-size:12px;color:var(--muted)}
 .dr-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin:0 4px 0 8px;vertical-align:baseline}
